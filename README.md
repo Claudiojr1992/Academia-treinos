@@ -2,6 +2,22 @@
 
 App de treinos para aluno e personal: fichas com séries e timer de descanso, agenda, controle de líquidos e carboidratos, evolução corporal com mapa do corpo, alertas de conquista e banco com 900 exercícios com demonstração em foto.
 
+## Recursos de treino
+
+- Carga e repetições registradas em cada série, já preenchidas com a última sessão
+- Sugestão de progressão dupla: avisa quando subir a carga
+- Recordes pessoais detectados durante o treino e 1RM estimado (fórmula de Epley) com gráfico
+- Calculadora de anilhas por lado, com as anilhas que a academia tem
+- Mapa muscular com três modos: volume (7 dias), recuperando (48 h) e destreinado (10+ dias)
+- Mapa de frequência das últimas 26 semanas
+- Modelos prontos: Push/Pull/Legs, Superior/Inferior, Full Body A/B e Força 5×5
+- Remarcar um treino para outro dia sem mexer no resto da agenda
+- Tela acesa durante o treino e aviso visual no fim do descanso
+- Peso com linha de meta e ritmo por semana
+- Backup dos dados (copiar, salvar e restaurar)
+
+Vários desses recursos foram inspirados no [openGym](https://github.com/DuarteSantos8/openGym). Nenhum código ou mídia do openGym foi copiado: tudo foi escrito do zero para este projeto, e por isso a licença do openGym (AGPL-3.0) não se aplica aqui.
+
 ## Estrutura
 
 | Pasta | O que tem |
