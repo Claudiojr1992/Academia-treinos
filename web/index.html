@@ -512,7 +512,10 @@ let libQ='',libG='Todos',libOpen=null,libEdit=null,assetsNS=null,pickCtx=null;
 function loadLocal(){
   let raw=null; try{raw=JSON.parse(lsGet('data')||'null')}catch(e){}
   if(raw&&typeof raw==='object'){COLS.forEach(c=>S[c]=raw[c]||{})}
-  else{S.treinos={...EXEMPLOS};saveLocal()}
+  else{S.treinos={...EXEMPLOS};const t=today(),mon=monday(t);
+    [[0,'ex-a'],[1,'ex-b'],[3,'ex-c'],[4,'ex-a'],[7,'ex-b'],[8,'ex-c'],[10,'ex-a'],[11,'ex-b']].forEach(([d,id])=>{const k=addDays(mon,d);if(k>=t)S.agenda[k]={itens:[{id:'ex'+d,t:id,feito:false,sd:[],ex:true}]}});
+    if(!S.agenda[t])S.agenda[t]={itens:[{id:'exhoje',t:'ex-a',feito:false,sd:[],ex:true}]};
+    saveLocal()}
 }
 function saveLocal(){lsSet('data',JSON.stringify(S))}
 
@@ -1140,7 +1143,7 @@ function cardItem(k,i,o){
       ${s.sobe?`<span class="chipd gain">Subir +${fmtN(s.sobe)} kg</span>`:s.ult?`<span class="small muted">Última: ${s.ult.sets.map(q=>fmtN(q[0])+'×'+q[1]).join(', ')}</span>`:''}</div>`};
   return `<article class="card">
     <div class="wk-head"><div><p class="wk-name">${esc(t.nome)}</p><p class="exm">${esc(t.foco||'')}</p>${vol?`<p class="small num" style="margin-top:4px"><strong>Volume:</strong> ${Math.round(vol).toLocaleString('pt-BR')} kg</p>`:''}</div>
-      <div class="row" style="flex-wrap:nowrap">${i.feito?'<span class="tag ok">Concluído</span>':`<span class="tag num">${p.f}/${p.tot} séries</span>`}${rm?`<button class="x sm" data-act="rmItem" data-k="${k}" data-id="${i.id}" data-confirm="1" aria-label="Tirar da agenda">×</button>`:''}</div></div>
+      <div class="row" style="flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none;max-width:46%">${i.ex?'<span class="tag ex">Exemplo</span>':''}${i.feito?'<span class="tag ok">Concluído</span>':`<span class="tag num">${p.f}/${p.tot} séries</span>`}${rm?`<button class="x sm" data-act="rmItem" data-k="${k}" data-id="${i.id}" data-confirm="1" aria-label="Tirar da agenda">×</button>`:''}</div></div>
     <div class="bar ${i.feito||!falta?'ok':''}"><span style="width:${i.feito?100:pct}%"></span></div>
     <ul class="exlist">${t.exs.map((e,x)=>{const ns=nSets(e),sd=setsDone(i,t,x),lib=libFor(e);
       return `<li class="exitem ${sd>=ns?'done':''}">
@@ -1250,7 +1253,7 @@ hoje(){
   if(meu&&meu.codigo&&!Object.keys(S.treinos).length)h+=`<div class="card" style="border-color:var(--water)"><strong>Vínculo em andamento</strong><span class="small muted">Você informou o código ${esc(meu.codigo)}. Assim que seu personal abrir o app, seus treinos aparecem aqui.</span></div>`;
   const it=itensDia(k);
   h+=`<section class="stack"><div class="sec-h"><h2>Treino do dia</h2></div>`;
-  h+=it.length?it.map(i=>cardItem(k,i,{exec:true})).join(''):`<div class="card empty"><p><strong style="color:var(--ink)">Dia de descanso.</strong> ${esc(c.personal)} não marcou treino para hoje. Aproveite para recuperar e se hidratar.</p></div>`;
+  h+=it.length?it.map(i=>cardItem(k,i,{exec:true})).join(''):`<div class="card empty"><p><strong style="color:var(--ink)">Dia de descanso.</strong> ${esc(c.personal)} não marcou treino para hoje. Aproveite para recuperar e se hidratar.</p><button class="btn ghost" data-act="tab" data-t="treinos">Ver exercícios com demonstração</button></div>`;
   return h+`</section>`+waterCard(k,true)+carbCard(k,true)+weekCard();
 },
 painel(){
@@ -1299,7 +1302,8 @@ treinos(){
   if(role!=='personal')return `<section class="hero"><p class="eyebrow">Montados por ${esc(cfg().personal)}</p><h1>Minhas fichas</h1></section>
   <section class="stack">${L.length?L.map(([id,t])=>`<article class="card"><div><p class="wk-name">${esc(t.nome)}</p><p class="exm">${esc(t.foco||'')}</p></div>
     <ul class="exlist">${t.exs.map(e=>{const lib=libFor(e);return `<li class="exitem"><div class="ex-top"><div><span class="exn">${esc(e.n)}</span><span class="exm num">${nSets(e)} × ${esc(e.r||'?')}${e.c?' · '+esc(e.c):''} · pausa ${fmtSeg(pausaDe(e))}</span></div>${lib?`<button class="info" data-act="verEx" data-lib="${lib}">Como fazer</button>`:''}</div></li>`}).join('')}</ul></article>`).join('')
-    :`<div class="card empty"><p>Seu personal ainda não montou nenhuma ficha.</p></div>`}</section>`;
+    :`<div class="card empty"><p>Seu personal ainda não montou nenhuma ficha.</p></div>`}</section>
+  ${libSection()}`;
   return `<section class="hero"><p class="eyebrow">Fichas do aluno</p><h1>Treinos</h1></section>
   <div class="grid2"><button class="btn" data-act="novoTreino">+ Montar treino</button><button class="btn ghost" data-act="modelos">Modelos prontos</button></div>
   <section class="stack">${L.length?L.map(([id,t])=>`<article class="card"><div class="plan"><div><p class="wk-name">${esc(t.nome)}</p><span class="exm">${t.exs.length} exercício${t.exs.length===1?'':'s'} · ${esc(t.exs.map(e=>e.n).join(', '))}</span></div>${t.ex?'<span class="tag ex">Exemplo</span>':''}</div>
@@ -1439,7 +1443,7 @@ function libListHTML(){
 function libSection(){
   const L=LIB(),eqs=[...new Set(Object.values(L).map(x=>x.eq).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
   const cats=['Força','Alongamento','Pliometria','Cardio','Powerlifting','Levantamento olímpico','Strongman'];
-  return `<section class="stack"><div class="sec-h"><h2>Banco de exercícios</h2>${role==='personal'?'<button class="link" data-act="novoLib">+ Novo exercício</button>':''}</div>
+  return `<section class="stack"><div class="sec-h"><h2>${role==='personal'?'Banco de exercícios':'Biblioteca de exercícios'}</h2>${role==='personal'?'<button class="link" data-act="novoLib">+ Novo exercício</button>':''}</div>
     <div class="card">
       <input type="search" id="lib-q" placeholder="Buscar: supino, glúteo, halteres…" value="${esc(libQ)}" autocomplete="off">
       <div class="chips">${['Todos',...GRUPOS].map(g=>`<button class="chip" data-act="libG" data-g="${g}" aria-pressed="${libG===g}">${g}</button>`).join('')}</div>
