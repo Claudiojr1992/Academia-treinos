@@ -1245,6 +1245,10 @@ function manualSheet(){
     <label class="fld"><span>Calorias (kcal)</span><input id="cm-k" inputmode="decimal" placeholder="500"></label>
     <div class="sh-foot"><button class="btn" data-act="cbOutro">Adicionar</button></div>`;
 }
+function hipoCard(treino){
+  return `<div class="card" style="border-color:var(--gold)"><strong>Cuidado com a hipoglicemia${treino?' no treino de hoje':''}</strong>
+    <span class="small">${treino?'Faça uma refeição com carboidrato e proteína 1 a 2 horas antes e não treine em jejum. Leve um carboidrato rápido para a academia (suco, banana ou balas). ':'Não pule refeições: divida as calorias do dia em 5 ou 6 refeições menores. '}Se sentir tremor, suor frio, tontura ou visão turva, pare, coma 15 g de carboidrato rápido (meio copo de suco ou refrigerante comum) e espere 15 minutos antes de continuar.</span></div>`;
+}
 function weekCard(){
   const k=today(),mon=monday(k),c=cfg(),fw=feitosEntre(mon,addDays(mon,6));
   const L=['S','T','Q','Q','S','S','D'];
@@ -1267,6 +1271,7 @@ hoje(){
   const it=itensDia(k);
   h+=`<section class="stack"><div class="sec-h"><h2>Treino do dia</h2></div>`;
   h+=it.length?it.map(i=>cardItem(k,i,{exec:true})).join(''):`<div class="card empty"><p><strong style="color:var(--ink)">Dia de descanso.</strong> ${esc(c.personal)} não marcou treino para hoje. Aproveite para recuperar e se hidratar.</p><button class="btn ghost" data-act="tab" data-t="treinos">Ver exercícios com demonstração</button></div>`;
+  if(c.hipo)h+=hipoCard(it.length>0);
   return h+`</section>`+waterCard(k,true)+carbCard(k,true)+weekCard();
 },
 painel(){
@@ -1593,11 +1598,14 @@ async function fillNomes(){
 }
 function openAjustes(){
   const c=cfg();
-  if(role!=='personal'||!curAluno){openSheet(`${head('Ajustes')}${perfisHTML()||'<p class="muted">Escolha um aluno para ajustar as metas dele.</p>'}${curAluno?backupHTML():''}`);fillNomes();return}
-  openSheet(`${head('Ajustes e metas do aluno')}
+  if((role!=='personal'&&mode==='db')||!curAluno){openSheet(`${head('Ajustes')}${perfisHTML()||'<p class="muted">Escolha um aluno para ajustar as metas dele.</p>'}${curAluno?backupHTML():''}`);fillNomes();return}
+  openSheet(`${head(role==='personal'?'Ajustes e metas do aluno':'Ajustes e metas')}
     <div class="grid2"><label class="fld"><span>Nome do aluno</span><input id="a-al" value="${esc(c.aluno)}"></label><label class="fld"><span>Nome do personal</span><input id="a-pe" value="${esc(c.personal)}"></label></div>
     <div class="grid2"><label class="fld"><span>Meta de água (ml/dia)</span><input id="a-ma" inputmode="numeric" value="${c.metaAgua}"></label><label class="fld"><span>Tamanho do copo (ml)</span><input id="a-co" inputmode="numeric" value="${c.copo}"></label></div>
     <div class="grid2"><label class="fld"><span>Treinos por semana</span><input id="a-ms" inputmode="numeric" value="${c.metaSemana}"></label><label class="fld"><span>Meta de peso (kg, opcional)</span><input id="a-mp" inputmode="decimal" value="${c.metaPeso??''}"></label></div>
+    <div class="grid2"><label class="fld"><span>Peso atual (kg)</span><input id="a-peso" inputmode="decimal" value="${esc(c.peso??'')}" placeholder="Ex.: 102"></label><label class="fld"><span>Altura (cm)</span><input id="a-alt" inputmode="numeric" value="${esc(c.altura??'')}" placeholder="Ex.: 173"></label></div>
+    <button class="btn ghost" data-act="aguaPeso">Calcular água pelo peso (35 ml por kg)</button>
+    <label class="fld" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="a-hipo" ${c.hipo?'checked':''} style="width:22px;height:22px"><span>Tenho hipoglicemia (mostra cuidados antes e durante o treino)</span></label>
     <div class="grid2"><label class="fld"><span>Limite de calorias (kcal/dia)</span><input id="a-mk" inputmode="numeric" value="${c.metaKcal||2000}"></label><label class="fld"><span>Meta de carboidratos (g/dia)</span><input id="a-mc" inputmode="numeric" value="${c.metaCarbo||200}"></label></div>
     <p class="small muted">${mode==='db'?'Os dados ficam salvos na nuvem e aparecem para quem tiver acesso a este app, inclusive o personal.':'Os dados estão salvos só neste aparelho.'}</p>
     <div class="sh-foot"><button class="btn" data-act="salvarAjustes">Salvar</button></div>
@@ -1748,9 +1756,10 @@ const ACT={
   bodySide:d=>{bodySide=d.s;render()},
   salvarAjustes:()=>{
     const n=(id,def,min,max)=>{const v=toNum(val(id));return v==null?def:Math.min(max,Math.max(min,v))};
-    const c={aluno:val('a-al')||'Aluno',personal:val('a-pe')||'Personal',metaAgua:Math.round(n('a-ma',2500,250,10000)),copo:Math.round(n('a-co',250,50,2000)),metaSemana:Math.round(n('a-ms',4,1,14)),metaPeso:toNum(val('a-mp')),metaCarbo:Math.round(n('a-mc',200,30,800)),metaKcal:Math.round(n('a-mk',2000,800,6000))};
+    const c={aluno:val('a-al')||'Aluno',personal:val('a-pe')||'Personal',metaAgua:Math.round(n('a-ma',2500,250,10000)),copo:Math.round(n('a-co',250,50,2000)),metaSemana:Math.round(n('a-ms',4,1,14)),metaPeso:toNum(val('a-mp')),metaCarbo:Math.round(n('a-mc',200,30,800)),metaKcal:Math.round(n('a-mk',2000,800,6000)),peso:toNum(val('a-peso')),altura:toNum(val('a-alt')),hipo:!!($('#a-hipo')&&$('#a-hipo').checked)};
     put('cfg','main',c);closeSheet();toast('Ajustes salvos');
   },
+  aguaPeso:()=>{const p=toNum(val('a-peso'));if(!p||p<30||p>300){toast('Informe o peso em kg.');return}const ml=Math.ceil(p*35/50)*50;$('#a-ma').value=ml;toast(`${fmtN(p,1)} kg × 35 ml = ${fmtL(ml)} por dia. Toque em Salvar.`)},
   celeOk:()=>{$('#cele').hidden=true;setTimeout(nextCele,220)}
 };
 document.addEventListener('click',e=>{
