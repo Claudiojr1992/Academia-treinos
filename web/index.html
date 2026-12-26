@@ -415,7 +415,7 @@ const CHECK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke=
 const COLS=['cfg','treinos','agenda','agua','medidas','recados','conquistas','exercicios','papeis','traducoes','carbos','cadastros'];
 const S={}; COLS.forEach(c=>S[c]={});
 let mode='loading', db=null, timedOut=false; const loaded=new Set();
-const DEF_CFG={aluno:'Aluno',personal:'Personal',metaAgua:2500,copo:250,metaSemana:4,metaPeso:null,metaCarbo:200};
+const DEF_CFG={aluno:'Aluno',personal:'Personal',metaAgua:2500,copo:250,metaSemana:4,metaPeso:null,metaCarbo:200,metaKcal:2000};
 const cfg=()=>({...DEF_CFG,aluno:(curAluno&&nomeDe(curAluno).split(' ')[0])||'Aluno',...(S.cfg.main||{})});
 /* perfis: cada pessoa escolhe uma vez; personal monta, aluno executa */
 let userNS=null,myId=null,amOwner=false,localRole=lsGet('role');
@@ -691,15 +691,15 @@ function checkTreino(k,item){
 
 /* ---------- ações ---------- */
 /* líquidos: hidratação soma na meta de água e o carboidrato da bebida vai para o contador */
-const BEB={agua:['Água',0,1],coco:['Água de coco',5,1],cafe:['Café sem açúcar',0,1],cafeac:['Café com açúcar',8,1],cha:['Chá sem açúcar',0,1],suco:['Suco natural',10,1],sucocx:['Suco de caixinha',11,1],refri:['Refrigerante',11,1],zero:['Refrigerante zero',0,1],leite:['Leite',5,1],iso:['Isotônico',6,1],energ:['Energético',11,1],shake:['Shake / vitamina',12,1],cerveja:['Cerveja',4,0]};
+const BEB={agua:['Água',0,1,0],coco:['Água de coco',5,1,22],cafe:['Café sem açúcar',0,1,2],cafeac:['Café com açúcar',8,1,34],cha:['Chá sem açúcar',0,1,1],suco:['Suco natural',10,1,45],sucocx:['Suco de caixinha',11,1,46],refri:['Refrigerante',11,1,42],zero:['Refrigerante zero',0,1,1],leite:['Leite',5,1,60],iso:['Isotônico',6,1,25],energ:['Energético',11,1,46],shake:['Shake / vitamina',12,1,70],cerveja:['Cerveja',4,0,43]};
 const QTD=[150,200,250,300,350,500];
 function addLiquido(beb,ml){
   const b=BEB[beb]||BEB.agua,k=today(),a=S.agua[k]||{ml:0,log:[]},now=new Date(),h=`${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const hid=b[2]?ml:0,cg=Math.round(b[1]*ml/100),cid=cg>0?uid():null;
+  const hid=b[2]?ml:0,cg=Math.round(b[1]*ml/100),kc=Math.round((b[3]||0)*ml/100),cid=cg>0||kc>=5?uid():null;
   const n={ml:Math.max(0,(a.ml||0)+hid),log:[...(a.log||[]),[h,ml,beb,cid,hid]].slice(-80)};
   const antes=a.ml||0;put('agua',k,n,600);
-  if(cid)put('carbos',k,{itens:[...carbDia(k),{id:cid,n:`${b[0]} (${ml} ml)`,g:cg,por:'bebida',src:'bebida',h}].slice(-80)});
-  if(beb!=='agua')toast(`${b[0]} ${ml} ml${hid?' · hidratação':' · não conta como hidratação'}${cg?` · +${cg} g carbo`:''}`);
+  if(cid)put('carbos',k,{itens:[...carbDia(k),{id:cid,n:`${b[0]} (${ml} ml)`,g:cg,kc,por:'bebida',src:'bebida',h}].slice(-80)});
+  if(beb!=='agua')toast(`${b[0]} ${ml} ml${hid?' · hidratação':' · não conta como hidratação'}${kc>=5?` · +${kc} kcal`:''}${cg?` · +${cg} g carbo`:''}`);
   if(antes<cfg().metaAgua&&n.ml>=cfg().metaAgua)checkAgua(k);
 }
 const addAgua=ml=>addLiquido('agua',ml);
@@ -974,6 +974,12 @@ function forcaSection(){
 
 /* modelos prontos de treino */
 const MODELOS=[
+ ['int','Intermediário — joelho preservado','4 dias: superior / inferior / superior / inferior. Pernas sem agachamento fundo nem afundo, foco em glúteos e posteriores.',[
+  ['Intermediário A — Superior (força)',[['Supino reto com barra','4','6–8',120,'b-supino-reto'],['Puxada frontal','4','8–10',90,'b-puxada'],['Desenvolvimento com halteres','3','8–10',90,'b-desenv'],['Remada baixa','3','8–10',90,'b-remada-baixa'],['Elevação lateral','3','12–15',45,'b-elev-lat'],['Rosca direta','3','8–10',60,'b-rosca-dir'],['Tríceps na polia (corda)','3','10–12',60,'b-triceps-polia']]],
+  ['Intermediário B — Inferior (posterior e glúteos)',[['Elevação pélvica com barra','4','8–10',120,'f:Barbell_Hip_Thrust'],['Levantamento terra romeno','3','8–10',120,'f:Romanian_Deadlift'],['Mesa flexora','3','10–12',60,'b-flexora'],['Leg press 45° (pés altos, até 90°)','3','12–15',90,'b-leg'],['Cadeira abdutora','3','15',45,'f:Thigh_Abductor'],['Panturrilha sentado','4','12–15',45,'f:Seated_Calf_Raise'],['Inseto morto (dead bug)','3','10 cada lado',45,'f:Dead_Bug']]],
+  ['Intermediário C — Superior (volume)',[['Supino inclinado com halteres','4','8–12',90,'b-supino-incl'],['Remada curvada com barra','4','8–10',90,'f:Bent_Over_Barbell_Row'],['Voador (peck deck)','3','12–15',60,'f:Butterfly'],['Puxada frontal pegada fechada','3','10–12',60,'f:Close-Grip_Front_Lat_Pulldown'],['Face pull','3','15',45,'f:Face_Pull'],['Rosca martelo','3','10–12',45,'b-rosca-mart'],['Tríceps francês na corda','3','10–12',45,'f:Cable_Rope_Overhead_Triceps_Extension']]],
+  ['Intermediário D — Inferior e abdômen',[['Leg press 45° (pés altos, até 90°)','4','10–12',90,'b-leg'],['Cadeira flexora','3','10–12',60,'f:Seated_Leg_Curl'],['Stiff','3','10–12',90,'b-stiff'],['Coice de glúteo','3','12–15',45,'f:Glute_Kickback'],['Cadeira adutora','3','15',45,'f:Thigh_Adductor'],['Panturrilha em pé','4','12–15',45,'b-panturrilha'],['Abdominal no cabo (ajoelhado)','3','12–15',45,'f:Cable_Crunch'],['Prancha','3','40 s',45,'b-prancha']]]],
+  'Intermediário. Deixe 1–2 repetições antes da falha (RIR 1–2); ao fechar o topo das repetições em todas as séries, suba a carga. No leg press, desça só até o joelho formar 90° e não trave o joelho em cima; se doer, reduza a amplitude. Termine com 15–20 min de bike ou elíptico leve.'],
  ['ppl','Push / Pull / Legs','3 a 6 dias por semana. Empurrar, puxar e pernas.',[
   ['Push — Peito, ombros e tríceps',[['Supino reto com barra','4','6–10',120,'b-supino-reto'],['Supino inclinado com halteres','3','8–12',90,'b-supino-incl'],['Desenvolvimento com halteres','3','8–12',90,'b-desenv'],['Elevação lateral','3','12–15',45,'b-elev-lat'],['Tríceps na polia (corda)','3','10–15',45,'b-triceps-polia'],['Tríceps francês','3','10–12',60,'b-triceps-frances']]],
   ['Pull — Costas e bíceps',[['Puxada frontal','4','8–12',90,'b-puxada'],['Remada baixa','3','8–12',90,'b-remada-baixa'],['Remada unilateral','3','10–12',60,'b-remada-uni'],['Crucifixo inverso','3','12–15',45,'b-cruc-inv'],['Rosca direta','3','8–12',60,'b-rosca-dir'],['Rosca martelo','3','10–12',45,'b-rosca-mart']]],
@@ -1174,40 +1180,46 @@ function waterCard(k,editable){
   </div></section>`;
 }
 /* ---------- carboidratos ---------- */
-const ALIM=[['Arroz branco cozido','4 col. sopa (100 g)',28],['Arroz integral cozido','4 col. sopa (100 g)',26],['Feijão cozido','1 concha (100 g)',14],['Pão francês','1 unidade (50 g)',29],['Pão de forma','2 fatias (50 g)',25],['Macarrão cozido','1 pegador (110 g)',31],['Batata-doce cozida','100 g',18],['Batata inglesa cozida','100 g',12],['Mandioca cozida','100 g',30],['Cuscuz de milho','1 xícara (120 g)',30],['Tapioca','1 média (goma 50 g)',27],['Aveia em flocos','2 col. sopa (30 g)',17],['Banana prata','1 média (70 g)',18],['Maçã','1 média (130 g)',20],['Leite integral','1 copo (200 ml)',10],['Refrigerante comum','1 lata (350 ml)',37],['Suco de laranja','1 copo (240 ml)',24],['Açaí na tigela','300 ml',60]];
+const ALIM=[['Arroz branco cozido','4 col. sopa (100 g)',28,128],['Arroz integral cozido','4 col. sopa (100 g)',26,124],['Feijão cozido','1 concha (100 g)',14,76],['Pão francês','1 unidade (50 g)',29,150],['Pão de forma','2 fatias (50 g)',25,127],['Macarrão cozido','1 pegador (110 g)',31,112],['Batata-doce cozida','100 g',18,77],['Batata inglesa cozida','100 g',12,52],['Mandioca cozida','100 g',30,125],['Cuscuz de milho','1 xícara (120 g)',30,136],['Tapioca','1 média (goma 50 g)',27,120],['Aveia em flocos','2 col. sopa (30 g)',17,118],['Banana prata','1 média (70 g)',18,62],['Maçã','1 média (130 g)',20,73],['Leite integral','1 copo (200 ml)',10,120],['Refrigerante comum','1 lata (350 ml)',37,149],['Suco de laranja','1 copo (240 ml)',24,110],['Açaí na tigela','300 ml',60,330],
+ ['Peito de frango grelhado','100 g',0,159],['Carne moída (patinho)','100 g',0,219],['Ovo cozido','1 unidade (50 g)',1,73],['Peixe grelhado (tilápia)','100 g',0,128],['Whey protein','1 dosador (30 g)',3,120],['Queijo minas frescal','1 fatia (30 g)',1,79],['Iogurte natural','1 pote (170 g)',8,100],['Azeite de oliva','1 col. sopa (8 ml)',0,72],['Pasta de amendoim','1 col. sopa (15 g)',3,90],['Salada de folhas','1 prato',3,15]];
 const carbDia=k=>(S.carbos[k]&&S.carbos[k].itens)||[];
 const carbTot=k=>Math.round(carbDia(k).reduce((s,i)=>s+(+i.g||0),0));
+const kcalTot=k=>Math.round(carbDia(k).reduce((s,i)=>s+(+i.kc||0),0));
 function carbCard(k,editable){
   const c=cfg(),tot=carbTot(k),meta=c.metaCarbo||200,p=Math.min(1,tot/meta),over=tot>meta,L=carbDia(k).slice().reverse();
-  return `<section class="stack"><div class="sec-h"><h2>Carboidratos</h2><span class="small muted num">Meta ${meta} g/dia</span></div>
+  const kc=kcalTot(k),mk=c.metaKcal||2000,pk=Math.min(1,kc/mk),ok=kc>mk,perto=!ok&&kc>=mk*.9;
+  return `<section class="stack"><div class="sec-h"><h2>Calorias e carboidratos</h2><span class="small muted num">Limite ${mk} kcal · ${meta} g carbo</span></div>
   <div class="card">
-    <div class="stat-line"><p><span class="big-n num" style="color:${over?'var(--gold)':'var(--ink)'}">${tot} g</span><span class="muted"> de ${meta} g</span></p><span class="small ${over?'':'muted'} num" style="${over?'color:var(--gold);font-weight:700':''}">${over?`${tot-meta} g acima da meta`:`restam ${meta-tot} g`}</span></div>
-    <div class="bar"><span style="width:${p*100}%;background:${over?'var(--gold)':'var(--ok)'}"></span></div>
+    <div class="stat-line"><p><span class="big-n num" style="color:${ok?'var(--gold)':'var(--ink)'}">${kc} kcal</span><span class="muted"> de ${mk}</span></p><span class="small ${ok||perto?'':'muted'} num" style="${ok||perto?'color:var(--gold);font-weight:700':''}">${ok?`${kc-mk} kcal acima do limite`:perto?`só restam ${mk-kc} kcal`:`restam ${mk-kc} kcal`}</span></div>
+    <div class="bar"><span style="width:${pk*100}%;background:${ok?'var(--gold)':perto?'var(--gold)':'var(--ok)'}"></span></div>
+    <div class="stat-line"><p><span class="num" style="font-weight:700;color:${over?'var(--gold)':'var(--ink)'}">${tot} g</span><span class="muted small"> de ${meta} g de carboidratos</span></p><span class="small ${over?'':'muted'} num" style="${over?'color:var(--gold);font-weight:700':''}">${over?`${tot-meta} g acima`:`restam ${meta-tot} g`}</span></div>
+    <div class="bar"><span style="width:${p*100}%;background:${over?'var(--gold)':'var(--water)'}"></span></div>
     ${editable?`<div class="row"><label class="btn file-btn">${svgI('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>').replace('<svg','<svg width="18" height="18"')} Foto do prato<input type="file" id="cb-file" accept="image/*" capture="environment"></label><button class="btn ghost" data-act="carboManual">+ Adicionar à mão</button></div>`:''}
-    ${L.length?`<div class="mlist">${L.slice(0,editable?30:6).map(i=>`<div class="mrow"><span class="nm" style="min-width:0">${esc(i.n)}<span class="exm">${i.h||''}${i.por?' · '+esc(i.por):''}${i.src==='foto'?' · pela foto':''}</span></span><span class="vv">${Math.round(i.g)} g</span>${editable?`<button class="x sm" data-act="rmCarbo" data-k="${k}" data-id="${i.id}" aria-label="Remover ${esc(i.n)}">×</button>`:'<span></span>'}</div>`).join('')}</div>`
-      :`<p class="small muted">${editable?'Tire uma foto do prato e o app estima os carboidratos, ou adicione à mão.':'Nada registrado hoje.'}</p>`}
+    ${L.length?`<div class="mlist">${L.slice(0,editable?30:6).map(i=>`<div class="mrow"><span class="nm" style="min-width:0">${esc(i.n)}<span class="exm">${i.h||''}${i.por?' · '+esc(i.por):''}${i.src==='foto'?' · pela foto':''}</span></span><span class="vv">${Math.round(i.g)} g${i.kc!=null?` · ${Math.round(i.kc)} kcal`:''}</span>${editable?`<button class="x sm" data-act="rmCarbo" data-k="${k}" data-id="${i.id}" aria-label="Remover ${esc(i.n)}">×</button>`:'<span></span>'}</div>`).join('')}</div>`
+      :`<p class="small muted">${editable?'Tire uma foto do prato e o app estima calorias e carboidratos, ou adicione à mão.':'Nada registrado hoje.'}</p>`}
   </div></section>`;
 }
 function addCarbos(itens,src){
   const k=today(),now=new Date(),h=`${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const novos=itens.map(i=>({id:uid(),n:String(i.n).slice(0,80),g:Math.max(0,Math.min(500,Math.round(+i.g||0))),por:String(i.por||'').slice(0,60),src,h}));
+  const novos=itens.map(i=>({id:uid(),n:String(i.n).slice(0,80),g:Math.max(0,Math.min(500,Math.round(+i.g||0))),kc:Math.max(0,Math.min(5000,Math.round(+i.kc||0))),por:String(i.por||'').slice(0,60),src,h}));
   put('carbos',k,{itens:[...carbDia(k),...novos].slice(-80)});
-  toast(`+${novos.reduce((s,i)=>s+i.g,0)} g de carboidratos`);
+  const kk=kcalTot(k),mk=cfg().metaKcal||2000;
+  toast(`+${novos.reduce((s,i)=>s+i.kc,0)} kcal · +${novos.reduce((s,i)=>s+i.g,0)} g carbo${kk>mk?` · ${kk-mk} kcal acima do limite`:` · restam ${mk-kk} kcal`}`);
 }
 let fotoRes=null;
 function fotoSheet(){
   const r=fotoRes;
-  if(r.estado==='analisando')return `${head('Analisando o prato')}<img src="${r.url}" alt="Foto do prato" class="vid" style="object-fit:cover"><p class="muted">Identificando os alimentos e estimando os carboidratos…</p>`;
+  if(r.estado==='analisando')return `${head('Analisando o prato')}<img src="${r.url}" alt="Foto do prato" class="vid" style="object-fit:cover"><p class="muted">Identificando os alimentos e estimando calorias e carboidratos…</p>`;
   if(r.estado==='erro')return `${head('Não deu para analisar')}<p>${esc(r.msg)}</p><div class="sh-foot"><button class="btn ghost" data-act="carboManual">Adicionar à mão</button></div>`;
   return `${head('Confira antes de somar')}
     <img src="${r.url}" alt="Foto do prato" class="vid" style="object-fit:cover">
-    <p class="small muted">Estimativa automática pela foto. Ajuste os gramas se a porção for diferente.</p>
+    <p class="small muted">Estimativa automática pela foto. Ajuste os valores se a porção for diferente.</p>
     <div class="exed">${r.itens.map((i,n)=>`<div class="exrow"><div class="exrow-h"><input id="cb-n-${n}" value="${esc(i.n)}" aria-label="Alimento"><button class="x sm" data-act="cbRm" data-n="${n}" aria-label="Remover">×</button></div>
-      <div class="grid2"><label class="fld"><span>Porção</span><input id="cb-p-${n}" value="${esc(i.por||'')}"></label><label class="fld"><span>Carboidratos (g)</span><input id="cb-g-${n}" inputmode="decimal" value="${Math.round(i.g)}"></label></div></div>`).join('')||'<p class="muted">Nenhum alimento identificado.</p>'}</div>
+      <div class="grid2"><label class="fld"><span>Porção</span><input id="cb-p-${n}" value="${esc(i.por||'')}"></label><label class="fld"><span>Carboidratos (g)</span><input id="cb-g-${n}" inputmode="decimal" value="${Math.round(i.g)}"></label></div><label class="fld"><span>Calorias (kcal)</span><input id="cb-k-${n}" inputmode="decimal" value="${Math.round(i.kc||0)}"></label></div>`).join('')||'<p class="muted">Nenhum alimento identificado.</p>'}</div>
     ${r.obs?`<p class="tip">${esc(r.obs)}</p>`:''}
-    <div class="sh-foot"><button class="btn ghost" data-act="carboManual">+ Outro à mão</button>${r.itens.length?`<button class="btn" data-act="cbSomar">Somar ${r.itens.reduce((s,i)=>s+Math.round(i.g),0)} g</button>`:''}</div>`;
+    <div class="sh-foot"><button class="btn ghost" data-act="carboManual">+ Outro à mão</button>${r.itens.length?`<button class="btn" data-act="cbSomar">Somar ${r.itens.reduce((s,i)=>s+Math.round(i.kc||0),0)} kcal · ${r.itens.reduce((s,i)=>s+Math.round(i.g),0)} g</button>`:''}</div>`;
 }
-function readFoto(){fotoRes.itens=fotoRes.itens.map((i,n)=>({n:val('cb-n-'+n)||i.n,por:val('cb-p-'+n),g:toNum(val('cb-g-'+n))??i.g}))}
+function readFoto(){fotoRes.itens=fotoRes.itens.map((i,n)=>({n:val('cb-n-'+n)||i.n,por:val('cb-p-'+n),g:toNum(val('cb-g-'+n))??i.g,kc:toNum(val('cb-k-'+n))??i.kc}))}
 async function analisarFoto(file){
   if(!file)return;
   if(!/^image\//.test(file.type)){toast('Escolha uma foto.');return}
@@ -1218,18 +1230,19 @@ async function analisarFoto(file){
   if(!sampleNS){fail('A análise por foto não está disponível nesta visualização. Adicione os alimentos à mão.');return}
   try{const lim=await sampleNS.limits();if(!lim||!lim.images){fail('A análise de fotos não está liberada para esta conta. Adicione os alimentos à mão.');return}}catch(e){}
   try{
-    const r=await sampleNS.json(`Você é nutricionista no Brasil. Olhe a foto de uma refeição, identifique cada alimento ou bebida visível, estime a porção pelo tamanho no prato e os carboidratos em gramas usando a Tabela TACO como referência. Some só o que aparece na foto. Se não houver comida na imagem, devolva a lista vazia e explique em "observacao". Responda apenas com JSON neste formato: {"itens":[{"nome":"Arroz branco cozido","porcao":"4 colheres de sopa (~100 g)","carbo_g":28}],"observacao":"frase curta sobre a estimativa ou dica"}`,{images:[blob],modelTier:'default'});
-    const it=Array.isArray(r&&r.itens)?r.itens.filter(i=>i&&i.nome).slice(0,15).map(i=>({n:String(i.nome),por:String(i.porcao||''),g:Math.max(0,Math.min(500,+i.carbo_g||0))})):[];
+    const r=await sampleNS.json(`Você é nutricionista no Brasil. Olhe a foto de uma refeição, identifique cada alimento ou bebida visível, estime a porção pelo tamanho no prato, os carboidratos em gramas e as calorias (kcal) usando a Tabela TACO como referência. Some só o que aparece na foto. Se não houver comida na imagem, devolva a lista vazia e explique em "observacao". Responda apenas com JSON neste formato: {"itens":[{"nome":"Arroz branco cozido","porcao":"4 colheres de sopa (~100 g)","carbo_g":28,"kcal":128}],"observacao":"frase curta sobre a estimativa ou dica"}`,{images:[blob],modelTier:'default'});
+    const it=Array.isArray(r&&r.itens)?r.itens.filter(i=>i&&i.nome).slice(0,15).map(i=>({n:String(i.nome),por:String(i.porcao||''),g:Math.max(0,Math.min(500,+i.carbo_g||0)),kc:Math.max(0,Math.min(5000,+i.kcal||0))})):[];
     fotoRes={...fotoRes,estado:'ok',itens:it,obs:r&&r.observacao?String(r.observacao).slice(0,240):''};
     if(!$('#sheet').hidden)openSheet(fotoSheet());
   }catch(e){fail(e&&e.code==='rate_limited'?'Muitas análises seguidas. Tente de novo em instantes.':e&&e.code==='not_granted'?'Você não autorizou a análise de fotos. Adicione os alimentos à mão.':'Não foi possível analisar a foto agora. Tente outra foto, com o prato inteiro e boa luz.')}
 }
 function manualSheet(){
-  return `${head('Adicionar carboidratos')}
+  return `${head('Adicionar alimento')}
     <p class="eyebrow">Alimentos comuns (valores aproximados, Tabela TACO)</p>
-    <div class="lib">${ALIM.map(([n,p,g],i)=>`<div class="lib-it"><button class="lib-h" data-act="cbAlim" data-i="${i}"><span><span class="exn">${n}</span><span class="exm">${p}</span></span><span class="tag num">${g} g</span><span style="color:var(--accent);font-weight:700">+</span></button></div>`).join('')}</div>
+    <div class="lib">${ALIM.map(([n,p,g,kc],i)=>`<div class="lib-it"><button class="lib-h" data-act="cbAlim" data-i="${i}"><span><span class="exn">${n}</span><span class="exm">${p}</span></span><span class="tag num">${kc} kcal · ${g} g</span><span style="color:var(--accent);font-weight:700">+</span></button></div>`).join('')}</div>
     <p class="eyebrow">Outro alimento</p>
     <div class="grid2"><label class="fld"><span>Alimento</span><input id="cm-n" placeholder="Ex.: Pizza (2 fatias)"></label><label class="fld"><span>Carboidratos (g)</span><input id="cm-g" inputmode="decimal" placeholder="60"></label></div>
+    <label class="fld"><span>Calorias (kcal)</span><input id="cm-k" inputmode="decimal" placeholder="500"></label>
     <div class="sh-foot"><button class="btn" data-act="cbOutro">Adicionar</button></div>`;
 }
 function weekCard(){
@@ -1300,6 +1313,7 @@ treinos(){
   if(!ready())return `<h1>Treinos</h1>`+loadingCard();
   const L=Object.entries(S.treinos).sort((a,b)=>(a[1].nome||'').localeCompare(b[1].nome||'','pt'));
   if(role!=='personal')return `<section class="hero"><p class="eyebrow">Montados por ${esc(cfg().personal)}</p><h1>Minhas fichas</h1></section>
+  ${mode!=='db'?'<button class="btn ghost" data-act="modelos">Modelos prontos (ex.: Intermediário)</button>':''}
   <section class="stack">${L.length?L.map(([id,t])=>`<article class="card"><div><p class="wk-name">${esc(t.nome)}</p><p class="exm">${esc(t.foco||'')}</p></div>
     <ul class="exlist">${t.exs.map(e=>{const lib=libFor(e);return `<li class="exitem"><div class="ex-top"><div><span class="exn">${esc(e.n)}</span><span class="exm num">${nSets(e)} × ${esc(e.r||'?')}${e.c?' · '+esc(e.c):''} · pausa ${fmtSeg(pausaDe(e))}</span></div>${lib?`<button class="info" data-act="verEx" data-lib="${lib}">Como fazer</button>`:''}</div></li>`}).join('')}</ul></article>`).join('')
     :`<div class="card empty"><p>Seu personal ainda não montou nenhuma ficha.</p></div>`}</section>
@@ -1320,7 +1334,7 @@ alunos(){
   ${L.length?`<div class="stack">${L.map(([id,v])=>{const nm=nomeDe(id)||'Aluno sem nome visível',ini=nm.split(' ').filter(Boolean).slice(0,2).map(s=>s[0]).join('').toUpperCase()||'A',cd=cadOf(id),st=statsCache[id];
     const sub=v.manual?`Aguardando entrar no app · código ${esc(cd[1].codigo)}`:`${cd&&cd[1].obj?esc(cd[1].obj)+' · ':''}${v.em?'desde '+fmtShort(keyOf(new Date(v.em))):'no app'}${id===myId?' · você':''}`;
     return `<button class="card aluno-it ${id===curAluno?'sel':''}" data-act="pickAluno" data-id="${esc(id)}"><span class="av">${esc(ini)}</span><span style="flex:1;min-width:0"><strong>${esc(nm)}</strong><span class="small muted">${sub}</span>
-      ${st&&!v.manual?`<span class="st-line"><span class="st ${st.agua>=st.metaA?'ok':'w'}">Líquidos ${fmtL(st.agua)}/${fmtL(st.metaA)}</span><span class="st ${st.carb>st.metaC?'over':''}">Carbo ${st.carb}/${st.metaC} g</span><span class="st ${st.treino==='feito'?'ok':''}">${st.treino==='feito'?'Treinou hoje':st.treino==='pendente'?'Treino pendente':'Sem treino hoje'}</span></span>`:''}</span>
+      ${st&&!v.manual?`<span class="st-line"><span class="st ${st.agua>=st.metaA?'ok':'w'}">Líquidos ${fmtL(st.agua)}/${fmtL(st.metaA)}</span><span class="st ${st.kc>st.metaK?'over':''}">${st.kc}/${st.metaK} kcal</span><span class="st ${st.carb>st.metaC?'over':''}">Carbo ${st.carb}/${st.metaC} g</span><span class="st ${st.treino==='feito'?'ok':''}">${st.treino==='feito'?'Treinou hoje':st.treino==='pendente'?'Treino pendente':'Sem treino hoje'}</span></span>`:''}</span>
       ${id===curAluno?'<span class="tag ok">Aberto</span>':'<span class="link">›</span>'}</button>`}).join('')}</div>`
   :`<div class="card empty"><p><strong style="color:var(--ink)">Nenhum aluno ainda.</strong> Toque no ícone de cadastro para registrar o primeiro aluno e gerar o código de vínculo dele.</p>${mode==='db'?'<button class="btn" data-act="novoAluno">Cadastrar aluno</button>':''}</div>`}`;
 },
@@ -1557,7 +1571,7 @@ async function fetchStats(ids){
     const g=(c,d)=>db.collection(`alunos/${id}/${c}`).doc(d).get().then(s=>s.exists?s.data():null).catch(()=>null);
     const [a,cb,ag,cf]=await Promise.all([g('agua',k),g('carbos',k),g('agenda',k),g('cfg','main')]);
     const it=(ag&&ag.itens)||[];
-    statsCache[id]={agua:(a&&a.ml)||0,metaA:(cf&&cf.metaAgua)||DEF_CFG.metaAgua,carb:Math.round(((cb&&cb.itens)||[]).reduce((s,i)=>s+(+i.g||0),0)),metaC:(cf&&cf.metaCarbo)||DEF_CFG.metaCarbo,treino:!it.length?'livre':it.every(i=>i.feito)?'feito':'pendente'};
+    statsCache[id]={agua:(a&&a.ml)||0,metaA:(cf&&cf.metaAgua)||DEF_CFG.metaAgua,carb:Math.round(((cb&&cb.itens)||[]).reduce((s,i)=>s+(+i.g||0),0)),metaC:(cf&&cf.metaCarbo)||DEF_CFG.metaCarbo,kc:Math.round(((cb&&cb.itens)||[]).reduce((s,i)=>s+(+i.kc||0),0)),metaK:(cf&&cf.metaKcal)||DEF_CFG.metaKcal,treino:!it.length?'livre':it.every(i=>i.feito)?'feito':'pendente'};
   }))}catch(e){}
   statsAt=Date.now();statsPend=false;if(tab==='alunos')render();
 }
@@ -1584,7 +1598,7 @@ function openAjustes(){
     <div class="grid2"><label class="fld"><span>Nome do aluno</span><input id="a-al" value="${esc(c.aluno)}"></label><label class="fld"><span>Nome do personal</span><input id="a-pe" value="${esc(c.personal)}"></label></div>
     <div class="grid2"><label class="fld"><span>Meta de água (ml/dia)</span><input id="a-ma" inputmode="numeric" value="${c.metaAgua}"></label><label class="fld"><span>Tamanho do copo (ml)</span><input id="a-co" inputmode="numeric" value="${c.copo}"></label></div>
     <div class="grid2"><label class="fld"><span>Treinos por semana</span><input id="a-ms" inputmode="numeric" value="${c.metaSemana}"></label><label class="fld"><span>Meta de peso (kg, opcional)</span><input id="a-mp" inputmode="decimal" value="${c.metaPeso??''}"></label></div>
-    <label class="fld"><span>Meta de carboidratos (g/dia)</span><input id="a-mc" inputmode="numeric" value="${c.metaCarbo||200}"></label>
+    <div class="grid2"><label class="fld"><span>Limite de calorias (kcal/dia)</span><input id="a-mk" inputmode="numeric" value="${c.metaKcal||2000}"></label><label class="fld"><span>Meta de carboidratos (g/dia)</span><input id="a-mc" inputmode="numeric" value="${c.metaCarbo||200}"></label></div>
     <p class="small muted">${mode==='db'?'Os dados ficam salvos na nuvem e aparecem para quem tiver acesso a este app, inclusive o personal.':'Os dados estão salvos só neste aparelho.'}</p>
     <div class="sh-foot"><button class="btn" data-act="salvarAjustes">Salvar</button></div>
     ${perfisHTML()}${backupHTML()}`);
@@ -1609,7 +1623,7 @@ const ACT={
   anTem:d=>{const c=anilhasCfg(),p=+d.p;c.tem=c.tem.includes(p)?c.tem.filter(q=>q!==p):[...c.tem,p];lsSet('anilhas',JSON.stringify(c));const kg=val('an-kg');openSheet(anilhasSheet(kg));$('#an-res').innerHTML=anilhasRes()},
   musMode:d=>{musMode=d.m;lsSet('musMode',musMode);render()},
   modelos:()=>openSheet(modelosSheet()),
-  usarModelo:d=>{const m=MODELOS.find(x=>x[0]===d.m);if(!m)return;m[3].forEach(([nome,exs])=>put('treinos','m-'+uid(),{nome,foco:`Modelo ${m[1]}. Última série perto da falha; ao completar o topo das repetições em todas as séries, suba a carga.`,at:new Date().toISOString(),exs:exs.map(([n,s,r,p,l])=>({n,s,r,c:'',p:String(p),l}))}));closeSheet();toast(`${m[3].length} fichas criadas a partir de ${m[1]}`)},
+  usarModelo:d=>{const m=MODELOS.find(x=>x[0]===d.m);if(!m)return;m[3].forEach(([nome,exs])=>put('treinos','m-'+uid(),{nome,foco:m[4]||`Modelo ${m[1]}. Última série perto da falha; ao completar o topo das repetições em todas as séries, suba a carga.`,at:new Date().toISOString(),exs:exs.map(([n,s,r,p,l])=>({n,s,r,c:'',p:String(p),l}))}));closeSheet();toast(`${m[3].length} fichas criadas a partir de ${m[1]}`)},
   remarcar:d=>openSheet(`${head('Remarcar treino')}<p class="small muted">Move só este treino. O resto da agenda continua igual.</p><label class="fld"><span>Nova data</span><input type="date" id="rm-d" value="${addDays(d.k,1)}"></label><div class="sh-foot"><button class="btn" data-act="salvarRemarcar" data-k="${d.k}" data-id="${d.id}">Mover treino</button></div>`),
   salvarRemarcar:d=>{const nk=val('rm-d');if(!/^\d{4}-\d{2}-\d{2}$/.test(nk)||nk===d.k){toast('Escolha outra data.');return}
     const it=itensDia(d.k).find(i=>i.id===d.id);if(!it)return;rmItem(d.k,d.id);put('agenda',nk,{itens:[...itensDia(nk),it]});closeSheet();toast(`Treino movido para ${fmtShort(nk)}`)},
@@ -1663,8 +1677,8 @@ const ACT={
   libMais:()=>{libLim+=40;const l=$('#lib-list');if(l)l.innerHTML=libListHTML()},
   traduzir:d=>traduzir(d.lib),
   carboManual:()=>openSheet(manualSheet()),
-  cbAlim:d=>{const a=ALIM[+d.i];closeSheet();addCarbos([{n:a[0],por:a[1],g:a[2]}],'manual')},
-  cbOutro:()=>{const n=val('cm-n'),g=toNum(val('cm-g'));if(!n||g==null||g<0||g>500){toast('Informe o alimento e os gramas de carboidrato (0 a 500).');return}closeSheet();addCarbos([{n,g}],'manual')},
+  cbAlim:d=>{const a=ALIM[+d.i];closeSheet();addCarbos([{n:a[0],por:a[1],g:a[2],kc:a[3]}],'manual')},
+  cbOutro:()=>{const n=val('cm-n'),g=toNum(val('cm-g'))??0,kc=toNum(val('cm-k'))??0;if(!n||g<0||g>500||kc<0||kc>5000||(!g&&!kc)){toast('Informe o alimento e as calorias ou os carboidratos.');return}closeSheet();addCarbos([{n,g,kc}],'manual')},
   cbRm:d=>{readFoto();fotoRes.itens.splice(+d.n,1);openSheet(fotoSheet())},
   cbSomar:()=>{readFoto();const it=fotoRes.itens.filter(i=>i.n);closeSheet();if(it.length)addCarbos(it,'foto')},
   rmCarbo:d=>{const itens=carbDia(d.k).filter(i=>i.id!==d.id);if(itens.length)put('carbos',d.k,{itens});else del('carbos',d.k)},
@@ -1734,7 +1748,7 @@ const ACT={
   bodySide:d=>{bodySide=d.s;render()},
   salvarAjustes:()=>{
     const n=(id,def,min,max)=>{const v=toNum(val(id));return v==null?def:Math.min(max,Math.max(min,v))};
-    const c={aluno:val('a-al')||'Aluno',personal:val('a-pe')||'Personal',metaAgua:Math.round(n('a-ma',2500,250,10000)),copo:Math.round(n('a-co',250,50,2000)),metaSemana:Math.round(n('a-ms',4,1,14)),metaPeso:toNum(val('a-mp')),metaCarbo:Math.round(n('a-mc',200,30,800))};
+    const c={aluno:val('a-al')||'Aluno',personal:val('a-pe')||'Personal',metaAgua:Math.round(n('a-ma',2500,250,10000)),copo:Math.round(n('a-co',250,50,2000)),metaSemana:Math.round(n('a-ms',4,1,14)),metaPeso:toNum(val('a-mp')),metaCarbo:Math.round(n('a-mc',200,30,800)),metaKcal:Math.round(n('a-mk',2000,800,6000))};
     put('cfg','main',c);closeSheet();toast('Ajustes salvos');
   },
   celeOk:()=>{$('#cele').hidden=true;setTimeout(nextCele,220)}
